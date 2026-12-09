@@ -1,0 +1,509 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Split V-Race Slewing Ring Assembly (Ø120 mm · 6 mm Balls)</title>
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+</head>
+<body class="bg-transparent text-[var(--foreground)] antialiased p-0 m-0">
+  <div class="py-1.5 space-y-2.5 min-w-0">
+    <!-- Single Compact Control Row -->
+    <div class="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 pb-2 border-b border-[var(--card-border)] text-xs">
+      <label class="flex items-center gap-2 text-[var(--muted-foreground)] min-w-0">
+        <span class="font-medium whitespace-nowrap">Explode</span>
+        <input id="explodeSlider" type="range" min="0" max="100" value="28" class="w-28 sm:w-36 accent-[var(--primary)] cursor-pointer" />
+        <span id="explodeVal" class="font-mono tabular-nums text-[var(--foreground)] w-9">28%</span>
+      </label>
+      <div class="flex items-center gap-1.5">
+        <button id="btnCutaway" class="px-2.5 py-1 rounded-md border border-[var(--primary)] bg-[var(--primary)] text-[var(--primary-foreground)] font-medium text-xs cursor-pointer transition-opacity">
+          270° Cutaway
+        </button>
+        <button id="btnSpin" class="px-2.5 py-1 rounded-md border border-[var(--card-border)] bg-[var(--card)] text-[var(--foreground)] font-medium text-xs cursor-pointer hover:opacity-85 transition-opacity">
+          ▶ Spin
+        </button>
+      </div>
+    </div>
+
+    <!-- Main 2-Column Visual: 3D Cutaway Assembly + Zoomed 2D Cross-Section -->
+    <div class="grid grid-cols-1 md:grid-cols-12 gap-3 items-stretch">
+      <!-- 3D Interactive Cutaway Canvas -->
+      <div class="md:col-span-7 relative rounded-lg border border-[var(--card-border)] bg-[var(--card)] overflow-hidden">
+        <canvas id="isoCanvas" class="w-full block cursor-grab active:cursor-grabbing" style="height: 310px;"></canvas>
+        <div class="absolute top-2 left-2.5 text-xs font-medium text-[var(--muted-foreground)] pointer-events-none">
+          3D Assembly · Drag to orbit
+        </div>
+        <div class="absolute bottom-2 left-2.5 right-2.5 flex flex-wrap gap-x-3 gap-y-1 text-xs pointer-events-none">
+          <span class="inline-flex items-center gap-1 text-[var(--muted-foreground)]"><i class="inline-block w-2.5 h-2.5 rounded-sm" style="background:#38bdf8"></i>Upper Split Race</span>
+          <span class="inline-flex items-center gap-1 text-[var(--muted-foreground)]"><i class="inline-block w-2.5 h-2.5 rounded-sm" style="background:#14b8a6"></i>Lower Split Race</span>
+          <span class="inline-flex items-center gap-1 text-[var(--muted-foreground)]"><i class="inline-block w-2.5 h-2.5 rounded-full" style="background:#e2e8f0;border:1px solid #64748b"></i>6 mm Steel Balls</span>
+          <span class="inline-flex items-center gap-1 text-[var(--muted-foreground)]"><i class="inline-block w-2.5 h-2.5 rounded-sm" style="background:#475569"></i>Outer Base + GT2</span>
+          <span class="inline-flex items-center gap-1 text-[var(--muted-foreground)]"><i class="inline-block w-2.5 h-2.5 rounded-sm" style="background:#f59e0b"></i>M3 Preload Bolts</span>
+        </div>
+      </div>
+
+      <!-- 2D Zoomed Cross-Section CAD Callout -->
+      <div class="md:col-span-5 relative rounded-lg border border-[var(--card-border)] bg-[var(--card)] overflow-hidden">
+        <canvas id="secCanvas" class="w-full block" style="height: 310px;"></canvas>
+        <div class="absolute top-2 left-2.5 text-xs font-medium text-[var(--muted-foreground)] pointer-events-none">
+          V-Groove Cross-Section (1:1 Proportions)
+        </div>
+      </div>
+    </div>
+
+    <!-- Compact Key CAD Specs Footer -->
+    <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
+      <div class="px-2.5 py-1.5 rounded-md border border-[var(--card-border)] bg-[var(--card)]">
+        <div class="text-[var(--muted-foreground)]">Pitch Circle / Bore</div>
+        <div class="font-mono font-semibold text-[var(--foreground)]">Ø120 / Ø84 mm</div>
+      </div>
+      <div class="px-2.5 py-1.5 rounded-md border border-[var(--card-border)] bg-[var(--card)]">
+        <div class="text-[var(--muted-foreground)]">Total Stack Height</div>
+        <div class="font-mono font-semibold text-[var(--foreground)]">14.0 mm</div>
+      </div>
+      <div class="px-2.5 py-1.5 rounded-md border border-[var(--card-border)] bg-[var(--card)]">
+        <div class="text-[var(--muted-foreground)]">V-Groove / Preload Gap</div>
+        <div class="font-mono font-semibold text-[var(--foreground)]">45° / 0.35 mm</div>
+      </div>
+      <div class="px-2.5 py-1.5 rounded-md border border-[var(--card-border)] bg-[var(--card)]">
+        <div class="text-[var(--muted-foreground)]">Balls / Clamp Bolts</div>
+        <div class="font-mono font-semibold text-[var(--foreground)]">48× 6 mm / 8× M3</div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const isoCanvas = document.getElementById('isoCanvas');
+    const secCanvas = document.getElementById('secCanvas');
+    const isoCtx = isoCanvas.getContext('2d');
+    const secCtx = secCanvas.getContext('2d');
+    const explodeSlider = document.getElementById('explodeSlider');
+    const explodeVal = document.getElementById('explodeVal');
+    const btnCutaway = document.getElementById('btnCutaway');
+    const btnSpin = document.getElementById('btnSpin');
+
+    let explode = 0.28;
+    let cutaway = true;
+    let spinning = false;
+    let spinAngle = 0;
+    let yaw = -0.62;
+    let pitch = 0.54;
+    let dragging = false;
+    let lastX = 0, lastY = 0;
+
+    function isLightTheme() {
+      const bg = getComputedStyle(document.documentElement).getPropertyValue('--background').trim();
+      if (document.documentElement.classList.contains('light')) return true;
+      if (bg.startsWith('#')) {
+        const c = bg.slice(1);
+        const r = parseInt(c.length === 3 ? c[0]+c[0] : c.slice(0,2), 16);
+        const g = parseInt(c.length === 3 ? c[1]+c[1] : c.slice(2,4), 16);
+        const b = parseInt(c.length === 3 ? c[2]+c[2] : c.slice(4,6), 16);
+        return (r * 0.299 + g * 0.587 + b * 0.114) > 150;
+      }
+      return false;
+    }
+
+    function resizeCanvases() {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      for (const c of [isoCanvas, secCanvas]) {
+        const rect = c.getBoundingClientRect();
+        c.width = Math.max(100, Math.round(rect.width * dpr));
+        c.height = Math.max(100, Math.round(rect.height * dpr));
+      }
+      drawAll();
+    }
+
+    function project(x, y, z, cx, cy, scale) {
+      const cyw = Math.cos(yaw), syw = Math.sin(yaw);
+      const cp = Math.cos(pitch), sp = Math.sin(pitch);
+      const rx = x * cyw - y * syw;
+      const ry = x * syw + y * cyw;
+      const px = rx;
+      const py = ry * sp - z * cp;
+      const pz = ry * cp + z * sp;
+      return { x: cx + px * scale, y: cy + py * scale, depth: pz };
+    }
+
+    // Build revolved ring slice polygons for clean painter's algorithm 3D cutaway
+    function drawRevolvedPart(faces, profileRZ, zOffset, startAng, endAng, segs, colors, gearTeeth = 0) {
+      const dAng = (endAng - startAng) / segs;
+      const nP = profileRZ.length;
+      const isClosed = (endAng - startAng) >= Math.PI * 1.99;
+
+      for (let i = 0; i < segs; i++) {
+        const a0 = startAng + i * dAng;
+        const a1 = a0 + dAng;
+        const aMid = (a0 + a1) * 0.5;
+        const toothMod = gearTeeth > 0 ? (Math.sin(aMid * gearTeeth) > 0 ? 1.8 : 0) : 0;
+
+        for (let j = 0; j < nP; j++) {
+          const jn = (j + 1) % nP;
+          let [r0, z0] = profileRZ[j];
+          let [r1, z1] = profileRZ[jn];
+          const isOuterWall = gearTeeth > 0 && r0 > 69 && r1 > 69;
+          if (isOuterWall) { r0 += toothMod; r1 += toothMod; }
+
+          const pts3 = [
+            [r0 * Math.cos(a0), r0 * Math.sin(a0), z0 + zOffset],
+            [r1 * Math.cos(a0), r1 * Math.sin(a0), z1 + zOffset],
+            [r1 * Math.cos(a1), r1 * Math.sin(a1), z1 + zOffset],
+            [r0 * Math.cos(a1), r0 * Math.sin(a1), z0 + zOffset],
+          ];
+
+          // Simple directional lighting from top-front-left
+          const dr = r1 - r0, dz = z1 - z0;
+          const len = Math.hypot(dr, dz) || 1;
+          const nr = dz / len, nz = -dr / len; // outward normal in R-Z
+          const nx = nr * Math.cos(aMid), ny = nr * Math.sin(aMid);
+          const light = Math.max(0.28, Math.min(1.0, 0.55 + nx * -0.35 + ny * -0.22 + nz * 0.48));
+          faces.push({
+            pts: pts3,
+            color: shadeHex(colors.base, light),
+            stroke: colors.stroke,
+            lw: 0.45,
+          });
+        }
+      }
+
+      // Solid cutaway end-caps so the 45° V-groove cross-section pops vividly!
+      if (!isClosed) {
+        for (const a of [startAng, endAng]) {
+          const pts3 = profileRZ.map(([r, z]) => [r * Math.cos(a), r * Math.sin(a), z + zOffset]);
+          faces.push({
+            pts: pts3,
+            color: colors.cap,
+            stroke: colors.capStroke,
+            lw: 1.25,
+          });
+        }
+      }
+    }
+
+    function shadeHex(hex, factor) {
+      const r = Math.min(255, Math.round(parseInt(hex.slice(1,3), 16) * factor));
+      const g = Math.min(255, Math.round(parseInt(hex.slice(3,5), 16) * factor));
+      const b = Math.min(255, Math.round(parseInt(hex.slice(5,7), 16) * factor));
+      return `rgb(${r},${g},${b})`;
+    }
+
+    function draw3D() {
+      const ctx = isoCtx;
+      const w = isoCanvas.width, h = isoCanvas.height;
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const light = isLightTheme();
+      ctx.clearRect(0, 0, w, h);
+
+      const cx = w * 0.5;
+      const cy = h * 0.50;
+      const scale = Math.min(w, h) / 205;
+
+      // Explode vertical offsets (mm)
+      const zOuter = -explode * 16;
+      const zLowIn = -explode * 4;
+      const zBalls = explode * 10;
+      const zCage  = explode * 10;
+      const zUpIn  = explode * 26;
+      const zBolts = explode * 44;
+
+      const startAng = cutaway ? 0.35 : 0;
+      const endAng = cutaway ? Math.PI * 1.85 : Math.PI * 2;
+      const segs = cutaway ? 34 : 44;
+
+      // Profiles in (R mm, Z mm) centered vertically around ball center Z = 0
+      // Pitch radius R_p = 60 mm, ball r = 3.0 mm (Ø6 mm)
+      // 1. Stationary Outer Base Ring (R = 60..72 mm, Z = -7..+7 mm, inner 45° V-groove!)
+      const profOuter = [
+        [61.2, -7.0], [72.0, -7.0], [72.0, 7.0], [61.2, 7.0],
+        [61.2, 4.1], [64.2, 1.1], [64.2, -1.1], [61.2, -4.1]
+      ];
+      // 2. Lower Split Inner Ring (R = 42..58.8 mm, Z = -7..-0.2 mm, upper-right 45° chamfer!)
+      const profLowIn = [
+        [42.0, -7.0], [58.8, -7.0], [58.8, -4.1], [55.8, -1.1], [55.8, -0.25], [42.0, -0.25]
+      ];
+      // 3. Upper Split Inner Ring (R = 42..58.8 mm, Z = +0.2..+7 mm, lower-right 45° chamfer + turret bolt deck!)
+      const profUpIn = [
+        [42.0, 0.25], [55.8, 0.25], [55.8, 1.1], [58.8, 4.1], [58.8, 7.0], [42.0, 7.0]
+      ];
+      // 4. Thin Printed Spacer Cage Ring (R = 57.5..62.5 mm, Z = -1.2..+1.2 mm)
+      const profCage = [
+        [57.2, -1.3], [62.8, -1.3], [62.8, 1.3], [57.2, 1.3]
+      ];
+
+      const faces = [];
+
+      // Revolved parts
+      drawRevolvedPart(faces, profOuter, zOuter, startAng, endAng, segs, {
+        base: '#64748b', stroke: 'rgba(15,23,42,0.22)',
+        cap: '#475569', capStroke: light ? '#0f172a' : '#e2e8f0'
+      }, 60);
+
+      drawRevolvedPart(faces, profLowIn, zLowIn, startAng, endAng, segs, {
+        base: '#14b8a6', stroke: 'rgba(15,23,42,0.2)',
+        cap: '#0d9488', capStroke: light ? '#0f172a' : '#99f6e4'
+      });
+
+      drawRevolvedPart(faces, profCage, zCage, startAng, endAng, segs, {
+        base: '#a855f7', stroke: 'rgba(15,23,42,0.18)',
+        cap: '#9333ea', capStroke: '#e9d5ff'
+      });
+
+      drawRevolvedPart(faces, profUpIn, zUpIn, startAng, endAng, segs, {
+        base: '#38bdf8', stroke: 'rgba(15,23,42,0.2)',
+        cap: '#0284c7', capStroke: light ? '#0f172a' : '#bae6fd'
+      });
+
+      // Add 48x 6 mm Chrome Steel Balls & 8x M3 Preload Clamp Bolts as depth-sorted primitives
+      const drawItems = faces.map(f => {
+        const proj = f.pts.map(p => project(p[0], p[1], p[2], cx, cy, scale));
+        const depth = proj.reduce((s, p) => s + p.depth, 0) / proj.length;
+        return { kind: 'face', depth, proj, f };
+      });
+
+      const nBalls = 48;
+      for (let i = 0; i < nBalls; i++) {
+        const ang = (i / nBalls) * Math.PI * 2 + spinAngle * 0.5;
+        const normA = ((ang % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
+        if (cutaway && (normA < startAng + 0.04 || normA > endAng - 0.04)) continue;
+        const bx = 60 * Math.cos(ang), by = 60 * Math.sin(ang);
+        const p = project(bx, by, zBalls, cx, cy, scale);
+        drawItems.push({ kind: 'ball', depth: p.depth + 0.8, p, r: 3.1 * scale });
+      }
+
+      // 8x M3 Preload Bolts clamping Upper & Lower Split Inner Rings at R = 49 mm
+      const nBolts = 8;
+      for (let i = 0; i < nBolts; i++) {
+        const ang = (i / nBolts) * Math.PI * 2 + spinAngle + 0.25;
+        const normA = ((ang % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
+        if (cutaway && (normA < startAng + 0.08 || normA > endAng - 0.08)) continue;
+        const rx = 49 * Math.cos(ang), ry = 49 * Math.sin(ang);
+        const pTop = project(rx, ry, zBolts + 8.5, cx, cy, scale);
+        const pBot = project(rx, ry, zBolts - 4.0, cx, cy, scale);
+        drawItems.push({ kind: 'bolt', depth: (pTop.depth + pBot.depth) * 0.5 + 1.2, pTop, pBot, s: scale });
+      }
+
+      // Sort back-to-front
+      drawItems.sort((a, b) => a.depth - b.depth);
+
+      for (const item of drawItems) {
+        if (item.kind === 'face') {
+          const { proj, f } = item;
+          ctx.beginPath();
+          ctx.moveTo(proj[0].x, proj[0].y);
+          for (let k = 1; k < proj.length; k++) ctx.lineTo(proj[k].x, proj[k].y);
+          ctx.closePath();
+          ctx.fillStyle = f.color;
+          ctx.fill();
+          ctx.strokeStyle = f.stroke;
+          ctx.lineWidth = f.lw * dpr;
+          ctx.stroke();
+        } else if (item.kind === 'ball') {
+          const { p, r } = item;
+          const grad = ctx.createRadialGradient(p.x - r * 0.35, p.y - r * 0.35, r * 0.1, p.x, p.y, r);
+          grad.addColorStop(0, '#ffffff');
+          grad.addColorStop(0.38, '#cbd5e1');
+          grad.addColorStop(0.82, '#475569');
+          grad.addColorStop(1, '#1e293b');
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, r, 0, Math.PI * 2);
+          ctx.fillStyle = grad;
+          ctx.fill();
+        } else if (item.kind === 'bolt') {
+          const { pTop, pBot, s } = item;
+          ctx.strokeStyle = '#d97706';
+          ctx.lineWidth = 2.4 * s;
+          ctx.lineCap = 'round';
+          ctx.beginPath();
+          ctx.moveTo(pBot.x, pBot.y);
+          ctx.lineTo(pTop.x, pTop.y);
+          ctx.stroke();
+          // Socket cap head
+          ctx.fillStyle = '#f59e0b';
+          ctx.strokeStyle = '#78350f';
+          ctx.lineWidth = 0.8 * dpr;
+          ctx.beginPath();
+          ctx.arc(pTop.x, pTop.y, 2.7 * s, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+        }
+      }
+
+      // Subtle center hollow wire chimney guide dashed circle
+      ctx.save();
+      ctx.setLineDash([4 * dpr, 4 * dpr]);
+      ctx.strokeStyle = light ? 'rgba(15,23,42,0.22)' : 'rgba(226,232,240,0.24)';
+      ctx.lineWidth = 1.1 * dpr;
+      ctx.beginPath();
+      for (let i = 0; i <= 36; i++) {
+        const a = (i / 36) * Math.PI * 2;
+        const p = project(20 * Math.cos(a), 20 * Math.sin(a), zLowIn - 4, cx, cy, scale);
+        if (i === 0) ctx.moveTo(p.x, p.y); else ctx.lineTo(p.x, p.y);
+      }
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    function drawCrossSection() {
+      const ctx = secCtx;
+      const w = secCanvas.width, h = secCanvas.height;
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const light = isLightTheme();
+      const fg = light ? '#0f172a' : '#e2e8f0';
+      const muted = light ? '#475569' : '#94a3b8';
+      ctx.clearRect(0, 0, w, h);
+
+      // Map R in [38..76 mm], Z in [-13..+15 mm] to canvas
+      const s = Math.min(w / 46, h / 38);
+      const toX = (r) => w * 0.50 + (r - 57.5) * s;
+      const toY = (z) => h * 0.54 - z * s;
+
+      const dzSplit = explode * 3.8; // Live visual preload gap separation!
+      const zUp = dzSplit;
+      const zLow = -dzSplit * 0.5;
+      const zOut = -dzSplit * 0.8;
+
+      const drawPoly = (pts, fill, stroke) => {
+        ctx.beginPath();
+        pts.forEach(([r, z], i) => {
+          const x = toX(r), y = toY(z);
+          if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+        });
+        ctx.closePath();
+        ctx.fillStyle = fill;
+        ctx.fill();
+        ctx.strokeStyle = stroke;
+        ctx.lineWidth = 1.5 * dpr;
+        ctx.stroke();
+      };
+
+      // 1. Stationary Outer Base Ring (with 45° V-groove + GT2 teeth profile on right edge)
+      drawPoly([
+        [61.2, -7 + zOut], [72.5, -7 + zOut], [72.5, 7 + zOut], [61.2, 7 + zOut],
+        [61.2, 4.1 + zOut], [64.2, 1.1 + zOut], [64.2, -1.1 + zOut], [61.2, -4.1 + zOut]
+      ], light ? 'rgba(100,116,139,0.28)' : 'rgba(100,116,139,0.45)', '#64748b');
+
+      // 2. Lower Split Inner Ring
+      drawPoly([
+        [42, -7 + zLow], [58.8, -7 + zLow], [58.8, -4.1 + zLow], [55.8, -1.1 + zLow],
+        [55.8, -0.25 + zLow], [42, -0.25 + zLow]
+      ], light ? 'rgba(20,184,166,0.25)' : 'rgba(20,184,166,0.38)', '#14b8a6');
+
+      // 3. Upper Split Inner Ring
+      drawPoly([
+        [42, 0.25 + zUp], [55.8, 0.25 + zUp], [55.8, 1.1 + zUp], [58.8, 4.1 + zUp],
+        [58.8, 7 + zUp], [42, 7 + zUp]
+      ], light ? 'rgba(56,189,248,0.25)' : 'rgba(56,189,248,0.38)', '#38bdf8');
+
+      // 4. M3 Preload Bolt & Brass Heat-Set Insert at R = 49 mm
+      const bx = toX(49);
+      // M3 bolt head & shank
+      ctx.fillStyle = '#f59e0b';
+      ctx.strokeStyle = '#92400e';
+      ctx.lineWidth = 1.1 * dpr;
+      ctx.fillRect(bx - 2.6 * s, toY(9.8 + zUp), 5.2 * s, 2.8 * s);
+      ctx.strokeRect(bx - 2.6 * s, toY(9.8 + zUp), 5.2 * s, 2.8 * s);
+      ctx.fillRect(bx - 1.45 * s, toY(7 + zUp), 2.9 * s, (12.2 + zUp - zLow) * s);
+      ctx.strokeRect(bx - 1.45 * s, toY(7 + zUp), 2.9 * s, (12.2 + zUp - zLow) * s);
+      // Brass heat-set insert inside lower ring
+      ctx.fillStyle = 'rgba(234,179,8,0.45)';
+      ctx.fillRect(bx - 2.3 * s, toY(-1.8 + zLow), 4.6 * s, 4.4 * s);
+
+      // 5. 6 mm Chrome Steel Ball centered at (R=60, Z=0)
+      const ballX = toX(60), ballY = toY(0), ballR = 3.0 * s;
+      const bGrad = ctx.createRadialGradient(ballX - ballR * 0.35, ballY - ballR * 0.35, ballR * 0.1, ballX, ballY, ballR);
+      bGrad.addColorStop(0, '#ffffff');
+      bGrad.addColorStop(0.42, '#cbd5e1');
+      bGrad.addColorStop(0.85, '#475569');
+      bGrad.addColorStop(1, '#1e293b');
+      ctx.beginPath();
+      ctx.arc(ballX, ballY, ballR, 0, Math.PI * 2);
+      ctx.fillStyle = bGrad;
+      ctx.fill();
+
+      // 4-point 45° contact dots when assembled (explode < 0.15)
+      if (explode < 0.2) {
+        const cOff = 3.0 * Math.SQRT1_2;
+        ctx.fillStyle = '#22c55e';
+        for (const [dr, dz] of [[cOff, cOff], [cOff, -cOff], [-cOff, cOff], [-cOff, -cOff]]) {
+          ctx.beginPath();
+          ctx.arc(toX(60 + dr), toY(dz), 2.5 * dpr, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+
+      // Clean Engineering Callout Labels (min 12px scaled by DPR)
+      ctx.font = `600 ${11.5 * dpr}px ui-monospace, SFMono-Regular, Menlo, monospace`;
+      ctx.fillStyle = fg;
+      ctx.textAlign = 'center';
+      ctx.fillText('M3 Preload', bx, toY(11.3 + zUp));
+
+      ctx.fillStyle = '#38bdf8';
+      ctx.fillText('Upper Race', toX(49), toY(3.2 + zUp));
+      ctx.fillStyle = '#14b8a6';
+      ctx.fillText('Lower Race', toX(49), toY(-4.3 + zLow));
+
+      ctx.fillStyle = muted;
+      ctx.textAlign = 'left';
+      ctx.fillText('Ø6 mm', toX(63.6), toY(0.5));
+      ctx.fillText('45° V', toX(64.5), toY(-3.0 + zOut));
+
+      // Dimension callouts at bottom
+      ctx.fillStyle = fg;
+      ctx.textAlign = 'center';
+      ctx.fillText('← 0.35 mm Preload Gap (tighten M3 = 0 slop)', w * 0.5, h - 14 * dpr);
+      ctx.fillStyle = muted;
+      ctx.fillText('← Hollow Bore (R=42)       Outer + GT2 (R=72) →', w * 0.5, h - 30 * dpr);
+    }
+
+    function drawAll() {
+      draw3D();
+      drawCrossSection();
+    }
+
+    explodeSlider.addEventListener('input', () => {
+      explode = parseFloat(explodeSlider.value) / 100;
+      explodeVal.textContent = `${Math.round(explode * 100)}%`;
+      drawAll();
+    });
+
+    btnCutaway.addEventListener('click', () => {
+      cutaway = !cutaway;
+      btnCutaway.textContent = cutaway ? '270° Cutaway' : '360° Full Ring';
+      drawAll();
+    });
+
+    btnSpin.addEventListener('click', () => {
+      spinning = !spinning;
+      btnSpin.textContent = spinning ? '■ Stop Spin' : '▶ Spin';
+      if (spinning) tickSpin();
+    });
+
+    function tickSpin() {
+      if (!spinning) return;
+      spinAngle += 0.025;
+      draw3D();
+      requestAnimationFrame(tickSpin);
+    }
+
+    isoCanvas.addEventListener('pointerdown', (e) => {
+      dragging = true;
+      lastX = e.clientX;
+      lastY = e.clientY;
+      isoCanvas.setPointerCapture(e.pointerId);
+    });
+    isoCanvas.addEventListener('pointermove', (e) => {
+      if (!dragging) return;
+      yaw += (e.clientX - lastX) * 0.01;
+      pitch = Math.max(0.12, Math.min(1.35, pitch + (e.clientY - lastY) * 0.008));
+      lastX = e.clientX;
+      lastY = e.clientY;
+      draw3D();
+    });
+    isoCanvas.addEventListener('pointerup', () => { dragging = false; });
+
+    window.addEventListener('resize', resizeCanvases);
+    window.addEventListener('themechange', drawAll);
+    resizeCanvases();
+  </script>
+</body>
+</html>

@@ -1,0 +1,433 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Parallelogram Robot Arm — 3D Kinematics & Envelope Explorer</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap"
+      rel="stylesheet"
+    />
+  </head>
+  <body>
+    <div id="app">
+      <!-- Left Parametric Inspector -->
+      <aside id="sidebar" class="sidebar">
+        <header class="sidebar-header">
+          <div class="brand-row">
+            <div class="brand-icon" aria-hidden="true">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <circle cx="5" cy="19" r="2.2" />
+                <circle cx="10" cy="7" r="2.2" />
+                <circle cx="19" cy="11" r="2.2" />
+                <path d="M5.9 16.9L9.2 9.1M12.1 7.9L16.9 10.1" />
+                <path d="M8.5 18.5L12.5 9.2" stroke-dasharray="2 2" opacity="0.7" />
+              </svg>
+            </div>
+            <div>
+              <h1>Parallelogram Arm</h1>
+              <p class="subtitle">NEMA 17 · GT2 · Envelope Sandbox</p>
+            </div>
+          </div>
+          <div class="arch-bar">
+            <span class="micro-label">Active Mechanical Design</span>
+            <div class="arch-toggle" role="group" aria-label="Arm Mechanical Design">
+              <button class="arch-btn active" data-arch="custom" title="Custom PETG U-yoke flat-fold parallelogram arm">Custom</button>
+              <button class="arch-btn" data-arch="freenove" title="Freenove FNK0036 all-metal U-turret + No.4 triplate arm">Freenove</button>
+              <button class="arch-btn" data-arch="hybrid" title="Hybrid: 20° flat-fold U-yoke + Triplate No.4 + rear-stacked M2/M3 over vertical M1">Hybrid</button>
+              <button class="arch-btn" data-arch="sr102" title="Fashion Star Star Arm 102-FL 6+1 DoF serial bus-servo arm">SR102</button>
+            </div>
+          </div>
+          <div class="preset-bar">
+            <label for="presetSelect" class="micro-label">Design Preset</label>
+            <select id="presetSelect" class="select-input">
+              <option value="baseline">Custom · Baseline Handoff (140/140 Flat-Fold)</option>
+              <option value="hybrid">Hybrid · Max-Volume 150/150 (H=65, Zₚ=25)</option>
+              <option value="hybrid160">Hybrid · Extended Tri-Balanced (160/160)</option>
+              <option value="freenove">Freenove · FNK0036 Kit (160/160 Triplate, Z=0)</option>
+              <option value="freenoveRaised">Freenove · FNK0036 on Raised Platform (Z=80)</option>
+              <option value="sr102Angled">SR102 · Star Arm 102-FL (CAD · Angled −45°)</option>
+              <option value="sr102TopDown">SR102 · Star Arm 102-FL (CAD · Top-Down −90°)</option>
+              <option value="sr102Horizontal">SR102 · Star Arm 102-FL (CAD · Horiz 420 mm)</option>
+              <option value="soArm102">SR102 · SO-ARM102 (Robonine 483 mm · 352°)</option>
+              <option value="standard55">Custom · Standard Arm (55° Elbow Stop)</option>
+              <option value="extended170">Custom · Extended Reach (170/170 mm)</option>
+              <option value="deskLevel">Custom · Desk-Level Work Surface (Z = 0)</option>
+              <option value="compact115">Custom · Compact Desktop (115/115 mm)</option>
+            </select>
+          </div>
+          <div class="compare-bar">
+            <label for="compareSelect" class="micro-label">Compare Reference Envelope</label>
+            <select id="compareSelect" class="select-input">
+              <option value="none">None (Active Arm Only)</option>
+              <option value="customBaseline">Custom 140/140 Flat-Fold Baseline</option>
+              <option value="freenoveRef">Freenove FNK0036 (160/160 Triplate)</option>
+              <option value="both102">Both: SO-ARM102 + Star Arm 102</option>
+              <option value="so102">SO-ARM102 (Robonine · 483 mm)</option>
+              <option value="sr102">Star Arm 102 / SR-102 (420 mm)</option>
+              <option value="so101">SO-ARM101 (LeRobot URDF)</option>
+            </select>
+            <div id="comparePostureRow" class="posture-toggle hidden" role="group" aria-label="Reference Wrist Posture">
+              <button class="posture-btn active" data-posture="topdown" title="Gripper vertical (top-down) — apples-to-apples with level parallelogram head">Top-Down Tool</button>
+              <button class="posture-btn" data-posture="fullreach" title="Articulated wrist extended radially outward for maximum spec reach">Full Wrist Reach</button>
+            </div>
+          </div>
+        </header>
+
+        <div class="sidebar-scroll">
+          <!-- Geometry Parameters -->
+          <section class="panel-section">
+            <div class="section-head">
+              <h2>Link Geometry</h2>
+              <button id="btnResetParams" class="btn-ghost" title="Reset to Handoff Baseline">Reset</button>
+            </div>
+            <div class="control-grid" id="geometryControls"></div>
+          </section>
+
+          <!-- Platform & Work Area -->
+          <section class="panel-section">
+            <div class="section-head">
+              <h2>Raised Platform &amp; Target Area</h2>
+              <button id="btnAutoPlatform" class="btn-ghost" title="Set Z_platform = H - Z_ee">Auto H−Zₑₑ</button>
+            </div>
+            <div class="control-grid" id="platformControls"></div>
+          </section>
+
+          <!-- Work Field Physics Objects -->
+          <section class="panel-section">
+            <div class="section-head">
+              <h2>Work Field Objects</h2>
+              <span id="propCountBadge" class="badge-subtle">0 active</span>
+            </div>
+            <div class="prop-spawn-row">
+              <button id="btnSpawnBall" class="prop-btn ball" title="Drop a high-bounce chrome steel ball onto the work field">+ Steel Ball</button>
+              <button id="btnSpawnCube" class="prop-btn cube" title="Drop a machined cube onto the work field">+ Cube</button>
+              <button id="btnSpawnTube" class="prop-btn tube" title="Drop a hollow machined cylinder/tube onto the work field">+ Tube</button>
+            </div>
+            <div class="prop-size-row">
+              <div class="prop-size-head">
+                <label for="propSizeSlider" id="propSizeLabel">Spawn Size</label>
+                <div class="prop-size-num-wrap">
+                  <input id="propSizeNum" class="slider-num-input" type="number" min="12" max="80" step="1" value="28" />
+                  <span class="slider-unit">mm</span>
+                </div>
+              </div>
+              <input id="propSizeSlider" type="range" min="12" max="80" step="1" value="28" />
+            </div>
+            <div class="prop-action-row">
+              <button id="btnDropProps" class="prop-act-btn" title="Drop all objects from height to test bounce physics">↓ Drop</button>
+              <button id="btnFreezeProps" class="prop-act-btn" title="Pause gravity so you can suspend objects at any 3D Z height">❄ Freeze</button>
+              <button id="btnDelProp" class="prop-act-btn" title="Delete selected object">⌫ Del</button>
+              <button id="btnClearProps" class="prop-act-btn danger" title="Remove all work-field objects">✕ Clear</button>
+            </div>
+            <p class="prop-hint">Drag onto another block to <strong>auto-stack</strong> · <strong>Scroll</strong> or drag <strong>blue Z↑</strong> to lift</p>
+          </section>
+
+          <!-- Joint & Mechanical Limits -->
+          <section class="panel-section">
+            <div class="section-head">
+              <h2>Joint &amp; Fold Limits</h2>
+              <span class="badge-subtle">Safety Clamp</span>
+            </div>
+            <div class="control-grid" id="limitControls"></div>
+          </section>
+
+          <!-- Drivetrain / Torque Estimator -->
+          <section class="panel-section">
+            <div class="section-head">
+              <h2>NEMA 17 &amp; GT2 Load</h2>
+              <span class="badge-subtle">Static Torque</span>
+            </div>
+            <div class="control-grid" id="driveControls"></div>
+          </section>
+
+          <!-- Display Overlays -->
+          <section class="panel-section">
+            <div class="section-head">
+              <h2>Visual Overlays</h2>
+            </div>
+            <div class="toggle-grid" id="overlayToggles"></div>
+          </section>
+        </div>
+      </aside>
+
+      <!-- Main 3D Viewport Area -->
+      <main id="viewport-wrap" class="viewport-wrap">
+        <div id="canvas-container" class="canvas-container"></div>
+
+        <!-- Top Floating Mode & Camera Bar -->
+        <div class="hud-top">
+          <div class="hud-pill mode-bar" role="group" aria-label="Drag Constraint Mode">
+            <span class="hud-label">Tip Drag:</span>
+            <button class="mode-btn active" data-mode="free3d" title="Drag tip anywhere in 3D space (1)">
+              <span class="key-hint">1</span> Free 3D
+            </button>
+            <button class="mode-btn" data-mode="planeRZ" title="Constrain tip to vertical 2D R–Z slice (2)">
+              <span class="key-hint">2</span> 2D Side (R–Z)
+            </button>
+            <button class="mode-btn" data-mode="planePlatform" title="Constrain tip to raised platform X–Y plane (3)">
+              <span class="key-hint">3</span> 2D Platform (X–Y)
+            </button>
+            <button class="mode-btn" data-mode="planeZ" title="Lock current Z height, drag X–Y (4)">
+              <span class="key-hint">4</span> 2D Lock Z
+            </button>
+          </div>
+
+          <div class="hud-pill view-bar" role="group" aria-label="Camera Views">
+            <button class="view-btn active" data-view="iso" title="3D Isometric View">3D Iso</button>
+            <button class="view-btn" data-view="side" title="Align Camera to 2D Side (R–Z) Slice">Side R–Z</button>
+            <button class="view-btn" data-view="top" title="Top-Down Plan View (X–Y)">Top X–Y</button>
+            <button class="view-btn" data-view="rear" title="Inspect Rear Stow Clearance">Rear Stow</button>
+            <span class="divider"></span>
+            <button id="btnOpenCad" class="view-btn cad-btn" title="Open CAD drawings, 1:1 DXF exporter, BOM, and full build pack">📐 CAD &amp; DXF</button>
+          </div>
+        </div>
+
+        <!-- Pose, Inspect & Section Plate Quick Actions -->
+        <div class="hud-bottom-left">
+          <div class="hud-pill inspect-bar" role="group" aria-label="Translucent Focus & Section Cut">
+            <span class="hud-label">View:</span>
+            <button class="inspect-btn active" data-inspect="solid" title="Normal solid 3D view">Solid</button>
+            <button class="inspect-btn" data-inspect="xray" title="Make motors, base &amp; turret translucent to see internal linkages">X-Ray</button>
+            <button class="inspect-btn" data-inspect="gold" title="Isolate &amp; highlight Gold forearm drive crank + pushrod">Gold</button>
+            <button class="inspect-btn" data-inspect="purple" title="Isolate &amp; highlight Purple wrist-leveling linkage + triplate">Purple</button>
+            <button class="inspect-btn" data-inspect="skeleton" title="Isolate main bicep, forearm &amp; tool head">Arm</button>
+            <span class="divider"></span>
+            <button id="btnSectionToggle" class="inspect-btn section-toggle" title="Toggle movable 3D section cutting plate to slice through obstructing motors">✂ Cut Plate</button>
+            <div id="sectionControls" class="section-controls hidden">
+              <div class="sec-axis-group" role="group" aria-label="Section Plane Axis">
+                <button class="sec-axis-btn active" data-secaxis="x" title="Lateral X slice (slides left/right through M2, Purple, Center, Gold, M1)">X</button>
+                <button class="sec-axis-btn" data-secaxis="r" title="Radial R slice (slides back-to-front through M3 and shoulder)">R</button>
+                <button class="sec-axis-btn" data-secaxis="z" title="Horizontal Z slice (slides top-to-bottom plan view)">Z</button>
+              </div>
+              <input id="sectionPosSlider" class="sec-slider" type="range" min="-90" max="90" step="1" value="22" title="Slide section cutting plate position (mm)" />
+              <span id="valSectionPos" class="sec-val">+22 mm</span>
+              <button id="btnSectionFlip" class="sec-flip-btn" title="Flip which side of the cutting plate is removed">⇄ Flip</button>
+            </div>
+          </div>
+
+          <div class="hud-pill pose-bar">
+            <button id="btnPoseCenter" class="pose-btn" title="Move tip to center of raised work platform">Work Center</button>
+            <button id="btnPoseInner" class="pose-btn" title="Move to inner flat-fold reach on platform">Inner Fold</button>
+            <button id="btnPoseOuter" class="pose-btn" title="Move to outer reach on platform">Outer Reach</button>
+            <button id="btnPoseStow" class="pose-btn accent" title="Fold arm into flat-folded rear stow posture">Flat-Fold Stow</button>
+            <span class="divider"></span>
+            <button id="btnSweepAnim" class="pose-btn" title="Animate tip around the 2D target work rectangle">▶ Trace Rect</button>
+            <button id="btnCubeAnim" class="pose-btn" title="Animate tip around all X, Y &amp; Z edges of the 3D target work cube">▶ Trace Cube</button>
+            <button id="btnCrescentAnim" class="pose-btn" title="Sweep around the 2D R–Z crescent boundary">▶ Sweep R–Z</button>
+          </div>
+          <div class="hint-strip">
+            <span><strong>Drag orange tip</strong> (or XYZ arrows) to move arm</span>
+            <span>·</span>
+            <span><strong>Left-drag background</strong> to orbit · <strong>Scroll</strong> to zoom · <strong>Right-drag</strong> to pan</span>
+          </div>
+        </div>
+      </main>
+
+      <!-- Right Docked Telemetry & 2D Blueprint Panel -->
+      <aside class="right-panel" id="telemetryPanel">
+          <div class="tele-card">
+            <div class="tele-header">
+              <span class="tele-title">Live Kinematics</span>
+              <span id="statusBadge" class="status-pill ok">IN ENVELOPE</span>
+            </div>
+            <div class="coords-grid">
+              <div class="metric-cell">
+                <span class="m-label">X</span>
+                <span class="m-val" id="valX">0.0</span>
+                <span class="m-unit">mm</span>
+              </div>
+              <div class="metric-cell">
+                <span class="m-label">Y</span>
+                <span class="m-val" id="valY">180.0</span>
+                <span class="m-unit">mm</span>
+              </div>
+              <div class="metric-cell">
+                <span class="m-label">Z</span>
+                <span class="m-val" id="valZ">50.0</span>
+                <span class="m-unit">mm</span>
+              </div>
+              <div class="metric-cell">
+                <span class="m-label">R (tip)</span>
+                <span class="m-val" id="valR">180.0</span>
+                <span class="m-unit">mm</span>
+              </div>
+            </div>
+            <div class="joints-list">
+              <div class="joint-row">
+                <span class="j-name">θ₁ Turret Yaw</span>
+                <span class="j-val" id="valYaw">0.0°</span>
+              </div>
+              <div class="joint-row">
+                <span class="j-name">θ₂ Lower Arm</span>
+                <span class="j-val" id="valT2">60.0°</span>
+              </div>
+              <div class="joint-row">
+                <span class="j-name">θ₃ Forearm</span>
+                <span class="j-val" id="valT3">-60.0°</span>
+              </div>
+              <div class="joint-row highlight">
+                <span class="j-name">γ Included Elbow</span>
+                <span class="j-val" id="valElbow">60.0°</span>
+              </div>
+            </div>
+            <div id="limitWarning" class="limit-banner hidden"></div>
+          </div>
+
+          <div class="tele-card">
+            <div class="tele-header">
+              <span class="tele-title">Raised Platform Band</span>
+              <span id="rectFitBadge" class="status-pill ok">RECT FITS</span>
+            </div>
+            <div class="band-metrics">
+              <div class="band-item">
+                <span>Inner R (tip)</span>
+                <strong id="valRMin">—</strong>
+              </div>
+              <div class="band-item">
+                <span>Outer R (tip)</span>
+                <strong id="valRMax">—</strong>
+              </div>
+              <div class="band-item">
+                <span>Usable Depth</span>
+                <strong id="valDepth" class="accent-text">—</strong>
+              </div>
+              <div class="band-item">
+                <span>Area @ Zₚ</span>
+                <strong id="valAreaCm2" class="accent-text">—</strong>
+              </div>
+              <div class="band-item">
+                <span>Rect Margin</span>
+                <strong id="valRectMargin">—</strong>
+              </div>
+              <div class="band-item">
+                <span>Max Square</span>
+                <strong id="valMaxSq">—</strong>
+              </div>
+              <div class="band-item">
+                <span>Vol (0–180 mm)</span>
+                <strong id="valVol0180" class="accent-text">—</strong>
+              </div>
+              <div class="band-item">
+                <span>Vol (Zₚ–180 mm)</span>
+                <strong id="valVolZp180">—</strong>
+              </div>
+            </div>
+            <div class="torque-bars">
+              <div class="torque-row">
+                <div class="torque-head">
+                  <span id="lblTau2">Motor 2 (Shoulder)</span>
+                  <span id="valTau2">0%</span>
+                </div>
+                <div class="bar-track"><div id="barTau2" class="bar-fill"></div></div>
+              </div>
+              <div class="torque-row">
+                <div class="torque-head">
+                  <span id="lblTau3">Motor 3 (Forearm)</span>
+                  <span id="valTau3">0%</span>
+                </div>
+                <div class="bar-track"><div id="barTau3" class="bar-fill"></div></div>
+              </div>
+              <div class="rod-forces" id="rodForcesRow">
+                <div class="rod-pill gold">
+                  <span>Gold Pushrod</span>
+                  <strong id="valDriveRodN">0.0 N</strong>
+                </div>
+                <div class="rod-pill purple">
+                  <span>Purple Leveler</span>
+                  <strong id="valLevelRodN">0.0 N</strong>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Reference Arm Comparison Card (visible when a reference arm is selected) -->
+          <div class="tele-card hidden" id="compareCard">
+            <div class="tele-header">
+              <span class="tele-title">Envelope Comparison</span>
+              <span id="compareModeTag" class="badge-subtle">Top-Down</span>
+            </div>
+            <div id="compareTable" class="compare-table"></div>
+            <p id="compareFootnote" class="compare-footnote"></p>
+          </div>
+
+          <!-- Synced 2D Side & Top Blueprints -->
+          <div class="tele-card blueprint-card">
+            <div class="tele-header">
+              <span class="tele-title">2D Blueprint Slices</span>
+              <span class="micro-note">Click/drag to position</span>
+            </div>
+            <div class="blueprint-tabs">
+              <button class="bp-tab active" data-bp="rz">Side R–Z</button>
+              <button class="bp-tab" data-bp="xy">Top X–Y</button>
+              <button class="bp-tab" data-bp="both">Split</button>
+            </div>
+            <div class="bp-canvases" id="bpCanvases">
+              <canvas id="canvasRZ" width="260" height="170"></canvas>
+              <canvas id="canvasXY" width="260" height="170" class="hidden"></canvas>
+            </div>
+          </div>
+      </aside>
+    </div>
+
+    <!-- Live Parametric CAD Drawings, 1:1 DXF Exporter & BOM Modal -->
+    <div id="cadModal" class="cad-modal hidden" role="dialog" aria-modal="true" aria-label="CAD Drawings, DXF Export & BOM">
+      <div class="cad-modal-panel">
+        <div class="cad-modal-head">
+          <div>
+            <h3>CAD Blueprints, 1:1 Millimeter DXF &amp; Full Build BOM</h3>
+            <p class="cad-modal-sub">Every printable plate &amp; linkage exported live at 1:1 mm (AutoCAD R12 DXF · watertight LINE/ARC/CIRCLE layers)</p>
+          </div>
+          <div class="cad-modal-actions">
+            <div class="cad-tab-group" role="group" aria-label="Drawing & BOM Views">
+              <button class="cad-tab-btn active" data-cadview="side-ref" title="Large dimensioned side view in clean reference pose">Side View (Ref)</button>
+              <button class="cad-tab-btn" data-cadview="side-live" title="Large dimensioned side view matching current 3D arm pose">Side View (Live)</button>
+              <button class="cad-tab-btn" data-cadview="sheet4" title="4-view sheet with flat patterns, lateral stacking, and schedule">4-View Sheet</button>
+              <button class="cad-tab-btn" data-cadview="bom" title="Complete hardware, belt, bearing & print BOM">BOM &amp; Hardware</button>
+            </div>
+            <button id="btnDownloadZip" class="cad-action-btn zip" title="Download everything: all 14 DXFs, 3 SVG blueprints, BOM CSV &amp; Build Guide">📦 Full Build Pack (.ZIP)</button>
+            <button id="btnCloseCad" class="cad-action-btn close" title="Close (Esc)">✕</button>
+          </div>
+        </div>
+
+        <!-- DXF Component & Hardware Bore Export Strip -->
+        <div class="dxf-toolbar">
+          <div class="dxf-field">
+            <label for="dxfMainBore">Main Bore</label>
+            <select id="dxfMainBore" class="dxf-select">
+              <option value="16.2" selected>688ZZ (16.2 mm)</option>
+              <option value="22.2">608ZZ (22.2 mm)</option>
+              <option value="10.2">MR105 (10.2 mm)</option>
+              <option value="8.2">Ø8 Shaft (8.2 mm)</option>
+            </select>
+          </div>
+          <div class="dxf-field">
+            <label for="dxfRodBore">Rod Pin Bore</label>
+            <select id="dxfRodBore" class="dxf-select">
+              <option value="5.2" selected>M5 Pin (5.2 mm)</option>
+              <option value="10.2">MR105 (10.2 mm)</option>
+              <option value="4.2">M4 Pin (4.2 mm)</option>
+              <option value="3.2">M3 Pin (3.2 mm)</option>
+            </select>
+          </div>
+          <div class="dxf-field grow">
+            <label for="dxfPartSelect">DXF Component</label>
+            <select id="dxfPartSelect" class="dxf-select"></select>
+          </div>
+          <div class="dxf-btns">
+            <button id="btnDownloadDxf" class="cad-action-btn primary" title="Download selected 1:1 mm DXF file">⬇ Export DXF</button>
+            <button id="btnDownloadBomCsv" class="cad-action-btn" title="Download full Bill of Materials as CSV">⬇ BOM (.CSV)</button>
+            <button id="btnDownloadSvg" class="cad-action-btn" title="Download current drawing as SVG">⬇ SVG</button>
+            <button id="btnDownloadPng" class="cad-action-btn" title="Download current drawing as PNG">⬇ PNG</button>
+          </div>
+        </div>
+
+        <div id="cadSvgHost" class="cad-svg-host"></div>
+      </div>
+    </div>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
