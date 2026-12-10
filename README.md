@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="docs/Armacron%20flexing%20arm%20wordmark.png" alt="ARMACRON" width="560" />
+</p>
+
 # ARMACRON
 
 Desktop **NEMA 17 + GT2 Parallelogram Robot Arm** (`150 / 150 mm` Max-Volume Hybrid architecture) with an interactive 3D kinematics, work-envelope, CAD/DXF exporter, and rigid-body physics sandbox simulator.
